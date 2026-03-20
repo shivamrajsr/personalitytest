@@ -1,0 +1,806 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Psyche — Personality Test</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0d0d0f;
+    --surface: #14141a;
+    --surface2: #1c1c26;
+    --border: #2a2a38;
+    --text: #e8e4dc;
+    --muted: #6b6880;
+    --accent: #c8a96e;
+    --accent2: #7c6af7;
+    --accent3: #e87d7d;
+    --accent4: #5ec4a8;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Noise overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 100;
+    opacity: 0.4;
+  }
+
+  .screen {
+    display: none;
+    min-height: 100vh;
+    padding: 2rem;
+    animation: fadeIn 0.6s ease forwards;
+  }
+  .screen.active { display: flex; }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(12px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* ─── INTRO SCREEN ─── */
+  #intro {
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: 2rem;
+    position: relative;
+  }
+
+  .orb {
+    width: 200px;
+    height: 200px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #7c6af7, #c8a96e 50%, #e87d7d);
+    filter: blur(40px);
+    opacity: 0.35;
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -60%);
+    animation: pulse 6s ease-in-out infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { transform: translate(-50%, -60%) scale(1); opacity: 0.35; }
+    50% { transform: translate(-50%, -60%) scale(1.2); opacity: 0.5; }
+  }
+
+  .intro-label {
+    font-size: 0.65rem;
+    letter-spacing: 0.3em;
+    color: var(--accent);
+    text-transform: uppercase;
+    position: relative;
+  }
+
+  .intro-title {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(3rem, 8vw, 5.5rem);
+    line-height: 1;
+    position: relative;
+  }
+
+  .intro-title em {
+    font-style: italic;
+    color: var(--accent);
+  }
+
+  .intro-sub {
+    color: var(--muted);
+    font-size: 0.75rem;
+    letter-spacing: 0.08em;
+    max-width: 380px;
+    line-height: 1.8;
+    position: relative;
+  }
+
+  .intro-meta {
+    display: flex;
+    gap: 2rem;
+    font-size: 0.65rem;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+    position: relative;
+  }
+
+  .intro-meta span { display: flex; align-items: center; gap: 0.4rem; }
+  .intro-meta span::before { content: '◆'; font-size: 0.4rem; color: var(--accent); }
+
+  .btn-start {
+    background: transparent;
+    border: 1px solid var(--accent);
+    color: var(--accent);
+    font-family: 'DM Mono', monospace;
+    font-size: 0.7rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    padding: 1rem 2.5rem;
+    cursor: pointer;
+    position: relative;
+    overflow: hidden;
+    transition: color 0.3s;
+  }
+
+  .btn-start::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--accent);
+    transform: translateX(-100%);
+    transition: transform 0.3s ease;
+    z-index: -1;
+  }
+
+  .btn-start:hover::before { transform: translateX(0); }
+  .btn-start:hover { color: var(--bg); }
+
+  /* ─── QUESTION SCREEN ─── */
+  #quiz {
+    flex-direction: column;
+    max-width: 760px;
+    margin: 0 auto;
+    width: 100%;
+    padding: 4rem 2rem;
+    gap: 3rem;
+  }
+
+  .quiz-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .quiz-logo {
+    font-family: 'Playfair Display', serif;
+    font-style: italic;
+    color: var(--accent);
+    font-size: 1.1rem;
+  }
+
+  .progress-wrap {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+  }
+
+  .progress-label {
+    font-size: 0.6rem;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+  }
+
+  .progress-bar {
+    width: 120px;
+    height: 2px;
+    background: var(--border);
+    position: relative;
+  }
+
+  .progress-fill {
+    position: absolute;
+    left: 0;
+    top: 0;
+    height: 100%;
+    background: var(--accent);
+    transition: width 0.5s ease;
+  }
+
+  .category-tag {
+    font-size: 0.6rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--accent2);
+    background: rgba(124, 106, 247, 0.1);
+    border: 1px solid rgba(124, 106, 247, 0.3);
+    padding: 0.3rem 0.8rem;
+    display: inline-block;
+    margin-bottom: 1.2rem;
+  }
+
+  .question-number {
+    font-size: 0.6rem;
+    color: var(--muted);
+    letter-spacing: 0.1em;
+    margin-bottom: 0.5rem;
+  }
+
+  .question-text {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(1.3rem, 3vw, 1.9rem);
+    line-height: 1.4;
+    font-weight: 400;
+  }
+
+  .options-grid {
+    display: grid;
+    gap: 0.8rem;
+  }
+
+  .option-btn {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    font-size: 0.72rem;
+    letter-spacing: 0.04em;
+    padding: 1.1rem 1.5rem;
+    text-align: left;
+    cursor: pointer;
+    transition: all 0.25s ease;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    line-height: 1.5;
+  }
+
+  .option-btn .opt-letter {
+    color: var(--accent);
+    font-size: 0.6rem;
+    letter-spacing: 0.1em;
+    min-width: 1.2rem;
+    flex-shrink: 0;
+  }
+
+  .option-btn:hover {
+    border-color: var(--accent);
+    background: rgba(200, 169, 110, 0.07);
+    transform: translateX(4px);
+  }
+
+  .option-btn.selected {
+    border-color: var(--accent);
+    background: rgba(200, 169, 110, 0.12);
+  }
+
+  .option-btn.selected .opt-letter {
+    color: var(--bg);
+    background: var(--accent);
+    padding: 0 0.3rem;
+  }
+
+  .nav-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .btn-nav {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-family: 'DM Mono', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    padding: 0.7rem 1.5rem;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .btn-nav:hover { border-color: var(--muted); color: var(--text); }
+  .btn-nav:disabled { opacity: 0.25; cursor: not-allowed; }
+
+  .btn-next {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  .btn-next:hover { background: rgba(200,169,110,0.1); }
+
+  /* ─── RESULT SCREEN ─── */
+  #result {
+    flex-direction: column;
+    max-width: 800px;
+    margin: 0 auto;
+    width: 100%;
+    padding: 4rem 2rem;
+    gap: 3rem;
+  }
+
+  .result-header {
+    text-align: center;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 2.5rem;
+  }
+
+  .result-eyebrow {
+    font-size: 0.6rem;
+    letter-spacing: 0.3em;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 1rem;
+  }
+
+  .result-type {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(3.5rem, 10vw, 7rem);
+    line-height: 1;
+    letter-spacing: 0.05em;
+  }
+
+  .result-name {
+    font-family: 'Playfair Display', serif;
+    font-style: italic;
+    font-size: clamp(1.1rem, 3vw, 1.6rem);
+    color: var(--accent);
+    margin-top: 0.5rem;
+  }
+
+  .result-tagline {
+    color: var(--muted);
+    font-size: 0.7rem;
+    letter-spacing: 0.08em;
+    margin-top: 1rem;
+    line-height: 1.8;
+    max-width: 500px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  .traits-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1px;
+    background: var(--border);
+    border: 1px solid var(--border);
+  }
+
+  .trait-cell {
+    background: var(--surface);
+    padding: 1.5rem 1rem;
+    text-align: center;
+  }
+
+  .trait-axis {
+    font-size: 0.55rem;
+    letter-spacing: 0.15em;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 0.8rem;
+  }
+
+  .trait-bar-wrap {
+    height: 4px;
+    background: var(--border);
+    border-radius: 2px;
+    margin-bottom: 0.5rem;
+    position: relative;
+  }
+
+  .trait-bar {
+    position: absolute;
+    left: 0;
+    top: 0;
+    height: 100%;
+    border-radius: 2px;
+    transition: width 1.5s ease;
+  }
+
+  .trait-labels {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.55rem;
+    color: var(--muted);
+  }
+
+  .trait-percent {
+    font-size: 1.1rem;
+    font-family: 'Playfair Display', serif;
+    color: var(--text);
+    margin-top: 0.3rem;
+  }
+
+  .result-sections {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.5rem;
+  }
+
+  .result-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 1.5rem;
+  }
+
+  .result-card-title {
+    font-size: 0.55rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 1rem;
+    padding-bottom: 0.8rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .result-card ul {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  .result-card li {
+    font-size: 0.68rem;
+    color: var(--muted);
+    letter-spacing: 0.04em;
+    line-height: 1.6;
+    padding-left: 1rem;
+    position: relative;
+  }
+
+  .result-card li::before {
+    content: '—';
+    position: absolute;
+    left: 0;
+    color: var(--accent);
+    font-size: 0.5rem;
+  }
+
+  .result-description {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 2rem;
+    font-size: 0.72rem;
+    line-height: 2;
+    color: var(--muted);
+    letter-spacing: 0.03em;
+  }
+
+  .result-description strong {
+    color: var(--text);
+    font-weight: 500;
+  }
+
+  .famous-list {
+    display: flex;
+    gap: 0.8rem;
+    flex-wrap: wrap;
+  }
+
+  .famous-chip {
+    font-size: 0.6rem;
+    letter-spacing: 0.08em;
+    color: var(--accent2);
+    border: 1px solid rgba(124,106,247,0.3);
+    padding: 0.3rem 0.8rem;
+    background: rgba(124,106,247,0.05);
+  }
+
+  .btn-retake {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-family: 'DM Mono', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    padding: 1rem 2rem;
+    cursor: pointer;
+    transition: all 0.2s;
+    align-self: center;
+  }
+  .btn-retake:hover { border-color: var(--text); color: var(--text); }
+
+  .footnote {
+    text-align: center;
+    font-size: 0.55rem;
+    color: var(--border);
+    letter-spacing: 0.1em;
+  }
+
+  @media (max-width: 600px) {
+    .traits-grid { grid-template-columns: repeat(2, 1fr); }
+    .result-sections { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ═══════════════════════════════ INTRO ═══════════════════════════════ -->
+<section id="intro" class="screen active">
+  <div class="orb"></div>
+  <div class="intro-label">Psyche · Personality Atlas</div>
+  <h1 class="intro-title">Know<br>your<br><em>mind.</em></h1>
+  <p class="intro-sub">A 20-question journey through four psychological dimensions — distilled from decades of personality science.</p>
+  <div class="intro-meta">
+    <span>20 questions</span>
+    <span>4 dimensions</span>
+    <span>16 types</span>
+  </div>
+  <button class="btn-start" id="btnStart">Begin &rarr;</button>
+</section>
+
+<!-- ═══════════════════════════════ QUIZ ═══════════════════════════════ -->
+<section id="quiz" class="screen">
+  <div class="quiz-header">
+    <div class="quiz-logo">Psyche</div>
+    <div class="progress-wrap">
+      <span class="progress-label" id="progLabel">01 / 20</span>
+      <div class="progress-bar"><div class="progress-fill" id="progFill" style="width:5%"></div></div>
+    </div>
+  </div>
+
+  <div>
+    <div class="category-tag" id="catTag">Energy</div>
+    <div class="question-number" id="qNum">Question 01</div>
+    <h2 class="question-text" id="qText">Loading...</h2>
+  </div>
+
+  <div class="options-grid" id="optionsGrid"></div>
+
+  <div class="nav-row">
+    <button class="btn-nav" id="btnPrev" disabled>← Back</button>
+    <button class="btn-nav btn-next" id="btnNext" disabled>Next →</button>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════ RESULT ═══════════════════════════════ -->
+<section id="result" class="screen">
+  <div class="result-header">
+    <div class="result-eyebrow">Your Personality Type</div>
+    <div class="result-type" id="rType">INTJ</div>
+    <div class="result-name" id="rName">The Architect</div>
+    <div class="result-tagline" id="rTagline">Imaginative and strategic thinkers, with a plan for everything.</div>
+  </div>
+
+  <div class="traits-grid" id="traitsGrid"></div>
+
+  <div class="result-description" id="rDesc"></div>
+
+  <div class="result-sections" id="rSections"></div>
+
+  <div style="background:var(--surface);border:1px solid var(--border);padding:1.5rem;">
+    <div class="result-card-title">Notable people with this type</div>
+    <div class="famous-list" id="rFamous"></div>
+  </div>
+
+  <button class="btn-retake" id="btnRetake">↺ Take the test again</button>
+  <div class="footnote">PSYCHE · PERSONALITY ATLAS · FOR SELF-DISCOVERY PURPOSES</div>
+</section>
+
+<script>
+const questions = [
+  // E/I
+  { dim:'EI', pole:'E', cat:'Energy', text:'At a party, you typically find yourself…', opts:['Energized — you love meeting new people and talking all night','Drained — you need alone time to recharge afterward','Somewhere in between, but leaning toward social energy','Somewhere in between, but leaning toward solitude'] },
+  { dim:'EI', pole:'E', cat:'Energy', text:'When working on a project, you prefer to…', opts:['Brainstorm out loud with others in a collaborative session','Think it through quietly on your own first','Quickly discuss, then go work independently','Work alone entirely, then share when finished'] },
+  { dim:'EI', pole:'E', cat:'Energy', text:'Your ideal weekend looks like…', opts:['Packed with social plans, events, and people','Mostly quiet and solo — reading, hobbies, rest','A mix, with some social time and some alone time','Mostly alone, but open to a brief social outing'] },
+  { dim:'EI', pole:'E', cat:'Energy', text:'When you have a problem to solve, you…', opts:['Talk it through with someone — it helps you think','Mull it over in your head before discussing','Jot down thoughts, then maybe share','Write extensively in private before involving anyone'] },
+  { dim:'EI', pole:'E', cat:'Energy', text:'Other people would describe you as…', opts:['Outgoing, expressive, easy to get to know','Reserved, private, hard to read initially','Warm but selectively open','Thoughtful and deep once you know them'] },
+
+  // S/N
+  { dim:'SN', pole:'N', cat:'Perception', text:'You trust information that is…', opts:['Concrete, verifiable, and based on direct experience','Abstract, theoretical, and grounded in patterns','Backed by data and also meaningful context','Purely conceptual and visionary, even without proof'] },
+  { dim:'SN', pole:'N', cat:'Perception', text:'When reading a book, you focus on…', opts:['The literal plot and what actually happened','The themes, symbols, and deeper meaning','Both plot and subtext with equal interest','The philosophical implications above all else'] },
+  { dim:'SN', pole:'N', cat:'Perception', text:'You are more drawn to…', opts:['Practical skills that have real-world application','Big ideas that explore what could be possible','Applying theories in tangible, useful ways','Pure speculation and imagination'] },
+  { dim:'SN', pole:'N', cat:'Perception', text:'When making a decision you tend to focus on…', opts:['What has worked reliably in the past','Future possibilities and long-term vision','Current data with an eye on future impact','Intuition about where things are heading'] },
+  { dim:'SN', pole:'N', cat:'Perception', text:'In conversation you\'re more interested in…', opts:['Specific facts and real details','Abstract concepts and hypotheticals','Both — you like grounding big ideas','Hypotheticals, the stranger the better'] },
+
+  // T/F
+  { dim:'TF', pole:'T', cat:'Decision-Making', text:'When a friend makes a bad decision, you…', opts:['Point it out honestly — it\'s the kind thing to do','Focus on their feelings first, logic later','Gently raise the issue while being emotionally sensitive','Say nothing if they seem at peace with it'] },
+  { dim:'TF', pole:'T', cat:'Decision-Making', text:'In an argument, you prioritize…', opts:['Being logically correct, even if it upsets someone','Maintaining harmony, even if you\'re right','Finding truth while being compassionate about delivery','Keeping the peace above everything'] },
+  { dim:'TF', pole:'T', cat:'Decision-Making', text:'You make decisions based primarily on…', opts:['Objective analysis and what makes rational sense','How the outcome will affect people emotionally','A blend of logic with awareness of human impact','Gut feelings about what feels right for everyone'] },
+  { dim:'TF', pole:'T', cat:'Decision-Making', text:'Criticism is best delivered…', opts:['Directly and honestly, without sugar-coating','Softly and with lots of emotional support','Clearly but compassionately, with context','Only when the person explicitly asks for it'] },
+  { dim:'TF', pole:'T', cat:'Decision-Making', text:'You feel more satisfied when you\'ve…', opts:['Solved a complex problem with elegant logic','Made someone feel truly heard and supported','Found a smart solution that also helped people','Created a warm experience that brought people together'] },
+
+  // J/P
+  { dim:'JP', pole:'J', cat:'Structure', text:'Your workspace is usually…', opts:['Organized and systematically arranged','A creative chaos that only you understand','Mostly tidy with some organized mess','Gloriously chaotic and ever-changing'] },
+  { dim:'JP', pole:'J', cat:'Structure', text:'When planning a trip, you…', opts:['Book everything in advance with a detailed itinerary','Wing it completely — the spontaneity is the adventure','Have a loose plan but stay flexible day-to-day','Book only transport, leave everything else open'] },
+  { dim:'JP', pole:'J', cat:'Structure', text:'Deadlines make you feel…', opts:['Relieved — they give structure and clear targets','Anxious — pressure isn\'t how you work best','Focused but not stressed','Largely irrelevant — you deliver on your own terms'] },
+  { dim:'JP', pole:'J', cat:'Structure', text:'How do you feel about open-ended projects?', opts:['Uncomfortable — you prefer clear goals and endpoints','Energized — freedom and openness inspire you','It depends on scope, but generally you like some structure','Thrilling — the absence of constraints is liberating'] },
+  { dim:'JP', pole:'J', cat:'Structure', text:'You describe yourself as someone who…', opts:['Finishes what they start, on time, every time','Gets inspired easily but struggles with follow-through','Follows through reliably once you care about the outcome','Leaves most things intentionally open-ended'] },
+];
+
+const scores = { E:0, I:0, S:0, N:0, T:0, F:0, J:0, P:0 };
+const answers = new Array(questions.length).fill(null);
+let current = 0;
+
+const optionWeights = [
+  [3, 0, 1, 0],  // Q1: strong E, nothing, slight E, nothing -> mapped below
+];
+
+// Each question: [pole_a_score, pole_b_score, pole_a_score, pole_b_score]
+// for options 0,1,2,3: how much to add to E/S/T/J vs I/N/F/P
+const weights = {
+  EI: [[3,0],[0,3],[1,0],[0,1]],
+  SN: [[3,0],[0,3],[1,0],[0,1]],
+  TF: [[3,0],[0,3],[1,0],[0,1]],
+  JP: [[3,0],[0,3],[1,0],[0,1]],
+};
+
+const dimPoles = {
+  EI: ['E','I'], SN: ['S','N'], TF: ['T','F'], JP: ['J','P']
+};
+
+function startQuiz() {
+  showScreen('quiz');
+  renderQuestion();
+}
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => {
+    s.classList.remove('active');
+    s.style.display = 'none';
+  });
+  const el = document.getElementById(id);
+  el.style.display = id === 'intro' ? 'flex' : 'flex';
+  el.classList.add('active');
+}
+
+function renderQuestion() {
+  const q = questions[current];
+  const labels = ['A','B','C','D'];
+  document.getElementById('catTag').textContent = q.cat;
+  document.getElementById('qNum').textContent = 'Question ' + String(current+1).padStart(2,'0');
+  document.getElementById('qText').textContent = q.text;
+  document.getElementById('progLabel').textContent = String(current+1).padStart(2,'0') + ' / ' + questions.length;
+  document.getElementById('progFill').style.width = ((current+1)/questions.length*100) + '%';
+  document.getElementById('btnPrev').disabled = current === 0;
+  document.getElementById('btnNext').disabled = answers[current] === null;
+
+  const grid = document.getElementById('optionsGrid');
+  grid.innerHTML = '';
+  q.opts.forEach((opt, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'option-btn' + (answers[current] === i ? ' selected' : '');
+    btn.innerHTML = `<span class="opt-letter">${labels[i]}</span><span>${opt}</span>`;
+    btn.onclick = () => selectOption(i);
+    grid.appendChild(btn);
+  });
+}
+
+function selectOption(i) {
+  answers[current] = i;
+  document.querySelectorAll('.option-btn').forEach((b, idx) => {
+    b.classList.toggle('selected', idx === i);
+  });
+  document.getElementById('btnNext').disabled = false;
+}
+
+function nextQ() {
+  if (current < questions.length - 1) {
+    current++;
+    renderQuestion();
+  } else {
+    calcResult();
+  }
+}
+
+function prevQ() {
+  if (current > 0) { current--; renderQuestion(); }
+}
+
+function calcResult() {
+  // Reset
+  Object.keys(scores).forEach(k => scores[k] = 0);
+
+  questions.forEach((q, i) => {
+    if (answers[i] === null) return;
+    const dim = q.dim;
+    const poles = dimPoles[dim];
+    const w = weights[dim][answers[i]];
+    scores[poles[0]] += w[0];
+    scores[poles[1]] += w[1];
+  });
+
+  const type = 
+    (scores.E >= scores.I ? 'E' : 'I') +
+    (scores.S >= scores.N ? 'S' : 'N') +
+    (scores.T >= scores.F ? 'T' : 'F') +
+    (scores.J >= scores.P ? 'J' : 'P');
+
+  showResult(type);
+}
+
+const typeData = {
+  INTJ: { name:'The Architect', tagline:'Visionary strategists who see the world as a system to be improved.', desc:'<strong>INTJs</strong> are rare and relentless — equal parts imagination and ruthlessness. They form complex theories, see patterns invisible to others, and pursue mastery with singular focus. They hold themselves and others to impossibly high standards.', strengths:['Strategic long-term thinking','Independent and self-confident','Decisive and driven','High intellectual ability'], weaknesses:['Can seem arrogant or cold','Dismisses emotion in others','Overly critical of imperfection','Struggles with small talk'], famous:['Nikola Tesla','Elon Musk','Friedrich Nietzsche','Arnold Schwarzenegger'] },
+  INTP: { name:'The Logician', tagline:'Innovative inventors with an unquenchable thirst for knowledge.', desc:'<strong>INTPs</strong> are quiet, analytical thinkers who love nothing more than a complex intellectual puzzle. They are brilliant theorizers — but can get lost in abstraction and struggle to complete things.', strengths:['Exceptional analytical ability','Open-minded','Creative and original','Deeply curious'], weaknesses:['Absent-minded','Struggles with practical follow-through','Can be insensitive','Overthinks everything'], famous:['Albert Einstein','Charles Darwin','Bill Gates','Socrates'] },
+  ENTJ: { name:'The Commander', tagline:'Bold, imaginative and strong-willed leaders who always find a way.', desc:'<strong>ENTJs</strong> are natural born leaders. They see inefficiency and inaction as personal affronts, and they charge forward with an iron will to change it. Highly strategic, charismatic, and relentlessly driven.', strengths:['Exceptional leader','Confident and assertive','Efficient and organized','Decisive'], weaknesses:['Impatient','Stubborn about their vision','Can be domineering','Struggles to show vulnerability'], famous:['Steve Jobs','Margaret Thatcher','Napoleon','Gordon Ramsay'] },
+  ENTP: { name:'The Debater', tagline:'Smart and curious thinkers who cannot resist an intellectual challenge.', desc:"<strong>ENTPs</strong> are quick-witted, energetic, and shameless devil's advocates. They love mental sparring, exploring contradictions, and turning every assumption upside down. They thrive on novelty and get bored easily.", strengths:['Brilliant and sharp','Charismatic and confident','Energetic and enthusiastic','Creative problem-solver'], weaknesses:['Argumentative for its own sake','Insensitive to feelings','Hates routine','Struggles to commit'], famous:['Mark Twain','Richard Feynman','Sacha Baron Cohen','Tom Hanks'] },
+  INFJ: { name:'The Advocate', tagline:'Quiet visionaries with a rare combination of idealism and depth.', desc:'<strong>INFJs</strong> are the rarest type — deeply idealistic, intensely private, and paradoxically both mystical and methodical. They see potential in people and ideas, and feel called to something meaningful.', strengths:['Deep insight into people','Creative and visionary','Principled and determined','Compassionate'], weaknesses:['Extremely private','Can be perfectionistic','Sensitive to criticism','Burns out easily'], famous:['Martin Luther King Jr.','Nelson Mandela','Fyodor Dostoevsky','Alanis Morissette'] },
+  INFP: { name:'The Mediator', tagline:'Poetic, kind, and altruistic people — always looking to do better.', desc:'<strong>INFPs</strong> are dreamy idealists driven by their values rather than logic or trends. Creative, empathetic, and often misunderstood, they search for meaning in everything and form deep emotional connections.', strengths:['Deeply empathetic','Authentic and principled','Creative and imaginative','Open-minded'], weaknesses:['Overly idealistic','Self-critical','Impractical at times','Can struggle with boundaries'], famous:['William Shakespeare','J.R.R. Tolkien','Princess Diana','Johnny Depp'] },
+  ENFJ: { name:'The Protagonist', tagline:'Charismatic and inspiring leaders who captivate their audiences.', desc:"<strong>ENFJs</strong> are born mentors and motivators — warm, empathetic, and intensely persuasive. They have an uncanny ability to sense others' needs and guide them toward growth. Their natural charisma draws people in.", strengths:['Exceptional with people','Natural leadership','Charismatic and warm','Deeply empathetic'], weaknesses:['Too idealistic','Too selfless — neglects own needs','Sensitive to criticism','Can be manipulative unintentionally'], famous:['Barack Obama','Oprah Winfrey','Martin Luther King Jr.','Maya Angelou'] },
+  ENFP: { name:'The Campaigner', tagline:'Enthusiastic, creative and sociable free spirits who can always find a reason to smile.', desc:'<strong>ENFPs</strong> are free spirits — endlessly curious, deeply empathetic, and infectiously enthusiastic. They see life as a rich tapestry of possibilities and connect with people on a genuine, profound level.', strengths:['Enthusiastic and energetic','Deeply empathetic','Creative and imaginative','Excellent communicator'], weaknesses:['Easily distracted','Overthinks','Needs approval','Struggles with practical matters'], famous:['Robin Williams','Walt Disney','Ellen DeGeneres','Mark Twain'] },
+  ISTJ: { name:'The Logistician', tagline:'Practical and fact-minded individuals whose reliability cannot be doubted.', desc:'<strong>ISTJs</strong> are the bedrock — dependable, thorough, and unflinching in their duty. They value tradition, work diligently, and follow through without fail. They prefer facts over theory and action over debate.', strengths:['Extremely reliable','Organized and methodical','Honest and direct','Patient and responsible'], weaknesses:['Stubborn and inflexible','Judgmental of others','Blame themselves excessively','Can be insensitive'], famous:['Angela Merkel','Warren Buffett','Jeff Bezos','Queen Elizabeth II'] },
+  ISFJ: { name:'The Defender', tagline:'Dedicated, warm protectors who are always ready to defend loved ones.', desc:'<strong>ISFJs</strong> are quietly devoted, warm, and meticulous — they remember birthdays, keep traditions alive, and show love through practical care. They are selfless to a fault and deeply loyal.', strengths:['Supportive and reliable','Patient and observant','Practical and thorough','Loyal and caring'], weaknesses:['Avoids conflict too much','Too humble and self-effacing','Takes on too much','Reluctant to change'], famous:['Mother Teresa','Beyoncé','Kate Middleton','Rosa Parks'] },
+  ESTJ: { name:'The Executive', tagline:'Excellent administrators, unsurpassed at managing things or people.', desc:'<strong>ESTJs</strong> are natural administrators — orderly, traditional, and eager to take charge. They are the backbone of institutions, enforcing structure and standards with conviction and efficiency.', strengths:['Organized and dedicated','Direct and honest','Loyal and patient','Strong-willed'], weaknesses:['Inflexible and stubborn','Uncomfortable with unconventional','Too focused on status','Judgmental of deviations'], famous:['Henry Ford','Judge Judy','Michelle Obama','Frank Sinatra'] },
+  ESFJ: { name:'The Consul', tagline:'Extraordinarily caring, social, and popular — always eager to help.', desc:"<strong>ESFJs</strong> are the social glue of any group — warm, organized, and intensely loyal. They care deeply about others' wellbeing and work hard to maintain harmony, often at their own expense.", strengths:['Warm and caring','Loyal and reliable','Excellent social skills','Practical and organized'], weaknesses:['Needy for approval','Inflexible in values','Too selfless at times','Sensitive to criticism'], famous:['Taylor Swift','Bill Clinton','Jennifer Lopez','Hugh Jackman'] },
+  ISTP: { name:'The Virtuoso', tagline:'Bold and practical experimenters, masters of all kinds of tools.', desc:'<strong>ISTPs</strong> are mechanical geniuses — quiet, observant, and utterly fearless. They thrive on exploring how things work, and they do so with quiet confidence. Their actions speak louder than any words.', strengths:['Optimistic and creative','Great in a crisis','Practical and direct','Excellent mechanics'], weaknesses:['Stubborn and insensitive','Bored by routine','Risky behavior','Detached and reserved'], famous:['Clint Eastwood','Bruce Lee','Mia Farrow','Scarlett Johansson'] },
+  ISFP: { name:'The Adventurer', tagline:'Flexible and charming artists, always ready to explore new things.', desc:'<strong>ISFPs</strong> are gentle souls with a quiet fire — creative, spontaneous, and deeply sensitive. They live fully in the present, guided by their aesthetic sense and a deep attunement to beauty and people.', strengths:['Charming and sensitive','Artistic and original','Open-minded and curious','Enthusiastic and energetic'], weaknesses:['Too unpredictable','Easily stressed','Overly competitive sometimes','Struggles with long-term planning'], famous:['David Bowie','Frida Kahlo','Michael Jackson','Jimi Hendrix'] },
+  ESTP: { name:'The Entrepreneur', tagline:'Smart, energetic and very perceptive people who truly enjoy living on the edge.', desc:'<strong>ESTPs</strong> are action-first, think-second — perceptive, athletic, and often magnetic. They read situations instantly and act before others have finished thinking. They thrive in chaos and make things happen.', strengths:['Bold and direct','Perceptive and rational','Excellent social skills','Original and creative'], weaknesses:['Impatient and impulsive','Insensitive','Risky lifestyle','Unstructured'], famous:['Donald Trump','Madonna','Eddie Murphy','Ernest Hemingway'] },
+  ESFP: { name:'The Entertainer', tagline:'Spontaneous, energetic and enthusiastic entertainers — life is never boring.', desc:'<strong>ESFPs</strong> are natural performers — warm, fun, and utterly present. They live for experiences, love people intensely, and bring joy wherever they go. They turn ordinary moments into something worth remembering.', strengths:['Bold and original','Aesthetic and sensory joy','Excellent people skills','Practical and observant'], weaknesses:['Easily bored','Sensitive to conflict','Unfocused on the future','Easily distracted'], famous:['Adele','Marilyn Monroe','Jamie Oliver','Katy Perry'] },
+};
+
+function showResult(type) {
+  const d = typeData[type] || typeData['INTJ'];
+  document.getElementById('rType').textContent = type;
+  document.getElementById('rName').textContent = d.name;
+  document.getElementById('rTagline').textContent = d.tagline;
+  document.getElementById('rDesc').innerHTML = d.desc;
+
+  // Traits
+  const dims = [
+    { label:'Mind', left:'Introverted', right:'Extraverted', leftKey:'I', rightKey:'E', color:'#7c6af7' },
+    { label:'Perception', left:'Sensing', right:'Intuitive', leftKey:'S', rightKey:'N', color:'#c8a96e' },
+    { label:'Judgment', left:'Thinking', right:'Feeling', leftKey:'T', rightKey:'F', color:'#5ec4a8' },
+    { label:'Lifestyle', left:'Judging', right:'Perceiving', leftKey:'J', rightKey:'P', color:'#e87d7d' },
+  ];
+
+  const tg = document.getElementById('traitsGrid');
+  tg.innerHTML = '';
+  dims.forEach(dim => {
+    const total = scores[dim.leftKey] + scores[dim.rightKey];
+    const leftPct = total ? Math.round(scores[dim.leftKey] / total * 100) : 50;
+    const rightPct = 100 - leftPct;
+    const dominant = leftPct >= rightPct ? dim.left : dim.right;
+    const pct = leftPct >= rightPct ? leftPct : rightPct;
+
+    const cell = document.createElement('div');
+    cell.className = 'trait-cell';
+    cell.innerHTML = `
+      <div class="trait-axis">${dim.label}</div>
+      <div class="trait-bar-wrap"><div class="trait-bar" style="width:0%;background:${dim.color}" data-target="${leftPct}%"></div></div>
+      <div class="trait-labels"><span>${dim.left.slice(0,3)}</span><span>${dim.right.slice(0,3)}</span></div>
+      <div class="trait-percent">${pct}%</div>
+      <div style="font-size:0.58rem;color:var(--muted);margin-top:0.3rem;letter-spacing:0.05em">${dominant}</div>
+    `;
+    tg.appendChild(cell);
+  });
+
+  // Sections
+  const rs = document.getElementById('rSections');
+  rs.innerHTML = `
+    <div class="result-card">
+      <div class="result-card-title">Core strengths</div>
+      <ul>${d.strengths.map(s=>`<li>${s}</li>`).join('')}</ul>
+    </div>
+    <div class="result-card">
+      <div class="result-card-title">Growth areas</div>
+      <ul>${d.weaknesses.map(w=>`<li>${w}</li>`).join('')}</ul>
+    </div>
+  `;
+
+  // Famous
+  const rf = document.getElementById('rFamous');
+  rf.innerHTML = d.famous.map(f=>`<div class="famous-chip">${f}</div>`).join('');
+
+  showScreen('result');
+
+  // Animate bars after render
+  setTimeout(() => {
+    document.querySelectorAll('.trait-bar[data-target]').forEach(bar => {
+      bar.style.width = bar.dataset.target;
+    });
+  }, 100);
+}
+
+function retake() {
+  answers.fill(null);
+  current = 0;
+  Object.keys(scores).forEach(k => scores[k] = 0);
+  showScreen('intro');
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+  document.getElementById('btnStart').addEventListener('click', startQuiz);
+  document.getElementById('btnPrev').addEventListener('click', prevQ);
+  document.getElementById('btnNext').addEventListener('click', nextQ);
+  document.getElementById('btnRetake').addEventListener('click', retake);
+});
+</script>
+</body>
+</html>
